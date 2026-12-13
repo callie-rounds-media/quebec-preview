@@ -223,11 +223,10 @@
   html.st .shot .frame{height:min(66.667vw,88svh)!important}
   /* tighter rhythm between the statement, intro and team sections (no screen-tall empty gaps) */
   @media (min-width:901px){#say{min-height:70vh;min-height:70svh;padding:110px 32px 40px}#who{min-height:0;padding:60px 32px 100px}#film{min-height:0;padding:100px 32px}}
-  /* the maple leaf: a red sugar maple leaf (Québec makes most of the world's maple syrup) drifts in on the hero, falls down the page with you like a jumper in freefall,
-     fluttering as it goes (tumbling when you scroll fast), and settles by the close. It keeps to the right edge and moves aside or fades whenever it would pass over words, the portrait, the film or her face. */
+  /* the snowflake (winter pitch, Callie 13 Dec: the leaf made no sense). Motion follows Kyle's decks: see the script. */
   #llayer{position:fixed;inset:0;z-index:30;overflow:hidden;pointer-events:none}
   #leaf{position:absolute;left:0;top:0;width:120px;height:120px;margin:-60px 0 0 -60px;opacity:0;will-change:transform,opacity}
-  #leaf .bank{position:absolute;inset:0;will-change:transform;filter:drop-shadow(0 12px 14px rgba(0,10,50,.35))}
+  #leaf .bank{position:absolute;inset:0;will-change:transform;filter:drop-shadow(0 6px 10px rgba(0,10,50,.35))}
   #leaf img{width:100%;height:100%;object-fit:contain;max-width:none}
   #close{position:relative}
   #fslot{position:absolute;right:2%;top:50%;width:220px;height:220px;margin-top:-110px;z-index:2;pointer-events:none;border-radius:50%;
@@ -235,15 +234,23 @@
   #fslot.on{opacity:1}
   #fslot b{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px}
   @media (min-width:900px){#close h2,#close .note{max-width:min(1000px,calc(100% - 340px))}}
-  @media (max-width:899px){#llayer{display:none}#fslot{position:relative;right:auto;top:auto;margin:30px 0 0 -30px;width:150px;height:110px;opacity:1;background:url(img/leaf.png?v=1) center/80px auto no-repeat}#fslot b{display:none}}
+  @media (max-width:899px){#llayer{display:none}#fslot{position:relative;right:auto;top:auto;margin:30px 0 0 -30px;width:150px;height:110px;opacity:1;background:url(img/snowflake.svg?v=1) center/80px auto no-repeat}#fslot b{display:none}}
   html.st #llayer{display:none}
-  html.st #fslot{opacity:1;background:url(img/leaf.png?v=1) center/110px auto no-repeat}
+  html.st #fslot{opacity:1;background:url(img/snowflake.svg?v=1) center/110px auto no-repeat}
   @media (max-width:899px){html.st #fslot{background-size:80px auto}}
+  /* Kyle's lane: on desktop the content stops short of the snowflake's own column, so it never covers words or photos */
+  #lhome{display:block;width:110px;height:110px;margin:18px 0 0 6px;pointer-events:none}
+  #snowfx{position:fixed;inset:0;z-index:31;pointer-events:none}
+  @media (min-width:900px){
+    .slide:not(#hero) .inner{max-width:min(1280px,calc(100% - 2*var(--lane,0px)))}
+    .shot .frame{margin:0 var(--laneF,0px)}
+  }
+  @media (max-width:899px){#lhome{display:none}#snowfx{display:none}}
   .iglink{color:inherit;text-decoration:underline;text-underline-offset:3px}
 </style>
 </head>
 <body>
-<div id="llayer" aria-hidden="true"><div id="leaf"><div class="bank"><img src="img/leaf.png?v=1" alt=""></div></div></div>
+<canvas id="snowfx" aria-hidden="true"></canvas><div id="llayer" aria-hidden="true"><div id="leaf"><div class="bank"><img src="img/snowflake.svg?v=1" alt=""></div></div></div>
 <div class="bar"><span>Québec<span class="x">×</span>Callie Rounds</span><span class="pct"><i></i><span id="pctv">0%</span></span></div>
 
 <!-- 01 hero -->
@@ -252,6 +259,7 @@
   <div class="inner">
     <div class="tag fx"><i></i>A collaboration proposal for Bonjour Québec</div>
     <h1><span class="splitw">Bonjour,</span><br><span class="it">winter adventures.</span></h1>
+    <b id="lhome" aria-hidden="true"></b>
   </div>
   <div class="scrollcue">Scroll</div>
 </section>
@@ -410,62 +418,51 @@
   addEventListener('scroll',onScroll,{passive:true});addEventListener('resize',onScroll);onScroll();
   if(st)return;
 
-  /* the maple leaf (built like the falling pair in the Ombraz deck, adapted from Kyle's Ikon deck) */
+  /* the snowflake, built the way Kyle's decks do it (Airalo / 1win): it rests under the title, leaves as you scroll,
+     falls straight down its own lane on the right (the content is narrowed so nothing sits under it), turning slowly,
+     and lands next to the close with a soft puff of snow. */
   (function(){
-    var fl=$('#leaf'),bank=$('#leaf .bank'),slot=$('#fslot b'),pad=$('#fslot'),FW=120;
-    var textEls=$$('h1,h2,.line,.eyebrow,.vcap,.with,.note,.sign'),boxEls=$$('.tag,.ig,.stats,.real,.video,.tiers');
-    var faces=$$('img[data-face]'),rects=[],rectT=-1;
+    var fl=$('#leaf'),bank=$('#leaf .bank'),slot=$('#fslot b'),pad=$('#fslot'),home=$('#lhome'),root=document.documentElement,FW=120;
     var clamp=function(v){return v<0?0:v>1?1:v},ease=function(t){return t*t*(3-2*t)};
-    var t0=performance.now(),cx=0,cy=0,cs=1,ca=0,cr=0,first=true,lastY=scrollY,vel=0,hold=null;
-    function faceRect(img){
-      var b=img.getBoundingClientRect(),f=img.dataset.face.split(' ').map(Number),nw=img.naturalWidth,nh=img.naturalHeight;
-      if(!nw||!b.width||b.bottom<0||b.top>innerHeight)return null;
-      var sc=Math.max(b.width/nw,b.height/nh),dw=nw*sc,dh=nh*sc,op=getComputedStyle(img).objectPosition.split(' ').map(function(v){return parseFloat(v)/100});
-      var ox=b.left+(b.width-dw)*op[0],oy=b.top+(b.height-dh)*op[1];
-      return {left:ox+f[0]*dw-24,top:oy+f[1]*dh-24,right:ox+f[2]*dw+24,bottom:oy+f[3]*dh+24};
-    }
-    /* what the leaf must never cover, measured on the real text lines (not the full-width blocks) */
-    function collect(){
-      var out=[],vh=innerHeight,rg=document.createRange();
-      textEls.forEach(function(e){var b=e.getBoundingClientRect();if(!b.width||b.bottom<-200||b.top>vh+200)return;rg.selectNodeContents(e);[].forEach.call(rg.getClientRects(),function(r){if(r.width>2)out.push(r)})});
-      boxEls.forEach(function(e){var r=e.getBoundingClientRect();if(r.width&&r.bottom>-200&&r.top<vh+200)out.push(r)});
-      faces.forEach(function(i){var r=faceRect(i);if(r)out.push(r)});
-      return out;
-    }
-    function hits(x,y,w){
-      var L=x-w*.42,R=x+w*.42,T=y-w*.34,B=y+w*.34;
-      for(var i=0;i<rects.length;i++){var r=rects[i];if(r.right+14>L&&r.left-14<R&&r.bottom+14>T&&r.top-14<B)return true}
-      return false;
-    }
+    var t0=performance.now(),cx=0,cy=0,cs=1,first=true,landed=false,lastW=0,laneX=0,ext=0;
+    var cv=$('#snowfx'),g=cv.getContext('2d'),P=[],running=false,D=1;
+    function size(){D=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*D;cv.height=innerHeight*D;g.setTransform(D,0,0,D,0,0)}
+    function puff(x,y){for(var i=0;i<60;i++){var a=-Math.PI/2+(Math.random()-.5)*2.4,v=1.5+Math.random()*4.5;P.push({x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:1+Math.random()*2.4,l:1,d:.008+Math.random()*.01})}
+      if(!running){running=true;requestAnimationFrame(fx)}}
+    function fx(){g.clearRect(0,0,innerWidth,innerHeight);
+      for(var i=P.length-1;i>=0;i--){var q=P[i];q.vy+=.05;q.vx*=.985;q.vy*=.985;q.x+=q.vx;q.y+=q.vy;q.l-=q.d;if(q.l<=0){P.splice(i,1);continue}
+        g.globalAlpha=clamp(q.l*1.4);g.fillStyle='#f6faff';g.beginPath();g.arc(q.x,q.y,q.r,0,7);g.fill()}
+      g.globalAlpha=1;if(P.length)requestAnimationFrame(fx);else running=false}
+    function lane(){var vw=innerWidth;lastW=vw;size();
+      if(vw<900){root.style.setProperty('--lane','0px');root.style.setProperty('--laneF','0px');return}
+      var sm=vw>=1600?.85:.62;ext=FW*sm;var need=Math.ceil(ext+36);
+      root.style.setProperty('--laneF',need+'px');
+      root.style.setProperty('--lane',Math.max(0,need-Math.max(0,(vw-1280)/2))+'px');
+      laneX=vw-need/2;
+      if(window.ScrollTrigger)ScrollTrigger.refresh()}
+    lane();addEventListener('resize',function(){if(innerWidth!==lastW)lane()});addEventListener('load',lane);
+    function center(el){var r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,s:r.width/FW}}
     (function go(now){
       requestAnimationFrame(go);if(document.hidden)return;
       var vw=innerWidth,vh=innerHeight;if(vw<900)return;
-      var y=scrollY,doc=document.documentElement.scrollHeight-vh,sr=slot.getBoundingClientRect(),s={x:sr.left+sr.width/2,y:sr.top+sr.height/2};
-      var p=doc>0?y/doc:0,gut=(vw-1280)/2,sm=vw>=1600?.85:.62,w=FW*sm;
-      var lane=gut>w*.9?vw-gut/2:vw-w*.5-12,sway=Math.min(26,Math.max(6,gut/5));
+      var y=scrollY,doc=document.documentElement.scrollHeight-vh,p=doc>0?y/doc:0,sm=ext/FW;
+      var h=center(home),s=center(slot);
+      var intro=clamp((now-t0-700)/900),e=1-Math.pow(1-intro,3);
+      var leave=ease(clamp(y/(vh*.7)));
       var k=ease(clamp((vh*.95-s.y)/(vh*.5)));if(y>=doc-2)k=1;
-      var intro=clamp((now-t0-900)/1600),e=1-Math.pow(1-intro,3);
-      var tx=lane+Math.sin(p*Math.PI*5+.4)*sway,ty=vh*(.42+.2*Math.sin(p*Math.PI*3.6+.6));
-      tx+=(1-e)*(vw*.18);ty-=(1-e)*vh*.6;
-      var ts=sm;
-      vel+=((y-lastY)-vel)*.15;lastY=y;
-      var rz=Math.sin(now/1100+p*9)*22+Math.sin(now/530)*6+clamp(Math.abs(vel)/28)*Math.sin(now/180)*40+(1-e)*-60;
-      tx+=(s.x-tx)*k;ty+=(s.y-ty)*k;ts+=(1-ts)*k;rz*=(1-k);
-      rects=collect();
-      /* if its path is blocked, glide up or down the edge to the nearest clear spot; only fade if there is none */
-      var free=true,wpx=FW*ts;
-      if(k<.9&&hits(tx,ty,wpx)){free=false;
-        for(var d=30;d<vh*.7;d+=30){var u=ty-d,dn=ty+d;
-          if(dn<vh-wpx*.4&&!hits(tx,dn,wpx)){ty=dn;free=true;break}
-          if(u>70+wpx*.3&&!hits(tx,u,wpx)){ty=u;free=true;break}}}
-      var f=first?1:(k>=.999?.3:.1);first=false;
-      cx+=(tx-cx)*f;cy+=(ty-cy)*f;cs+=(ts-cs)*f;cr+=(rz-cr)*.15;
-      var want=(now-t0<900)?0:(k>.9?1:((free&&!hits(cx,cy,FW*cs))?1:0));
-      ca+=(want-ca)*(want?.08:.25);
-      pad.classList.toggle('on',k>.98);
-      fl.style.opacity=ca.toFixed(3);
+      /* in the lane: one spot, straight down with the scroll, a tiny sway so it is never still */
+      var wx=laneX+Math.sin(now/3200)*4,wy=vh*(.16+.6*p)+Math.sin(now/2600)*8;
+      var tx=h.x+(wx-h.x)*leave,ty=h.y+(wy-h.y)*leave,ts=h.s+(sm-h.s)*leave;
+      ty-=(1-e)*40;
+      tx+=(s.x-tx)*k;ty+=(s.y-ty)*k;ts+=(s.s*.9-ts)*k;
+      var f=(first||k>=.999)?1:.16;first=false;
+      cx+=(tx-cx)*f;cy+=(ty-cy)*f;cs+=(ts-cs)*f;
+      fl.style.opacity=e.toFixed(3);
       fl.style.transform='translate3d('+cx.toFixed(1)+'px,'+cy.toFixed(1)+'px,0) scale('+cs.toFixed(3)+')';
-      bank.style.transform='rotate('+cr.toFixed(1)+'deg)';
+      bank.style.transform='rotate('+((now-t0)/120+y*.08).toFixed(1)+'deg)';
+      pad.classList.toggle('on',k>.98);
+      if(k>=.999&&!landed){landed=true;puff(s.x,s.y)}
+      if(k<.9&&landed)landed=false;
     })(t0);
   })();
 
