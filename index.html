@@ -242,8 +242,9 @@
   #lhome{display:block;width:110px;height:110px;margin:18px 0 0 6px;pointer-events:none}
   #snowfx{position:fixed;inset:0;z-index:31;pointer-events:none}
   @media (min-width:900px){
-    .slide:not(#hero) .inner{max-width:min(1280px,calc(100% - 2*var(--lane,0px)))}
-    .shot .frame{margin:0 var(--laneF,0px)}
+    .slide:not(#hero) .inner{max-width:min(1280px,calc(100% - 2*var(--laneF,0px)))}
+    /* photos stay full-bleed edge to edge (Callie 13 Dec); the flying object slips BEHIND them */
+    .shot .frame{z-index:40}
   }
   @media (max-width:899px){#lhome{display:none}#snowfx{display:none}}
   .iglink{color:inherit;text-decoration:underline;text-underline-offset:3px}
